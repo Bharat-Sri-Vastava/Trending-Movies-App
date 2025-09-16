@@ -1,4 +1,4 @@
-import React, { use, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Search from "./components/Search.jsx";
 import Spinner from "./components/Spinner.jsx";
 import MovieCard from "./components/MovieCard.jsx";
@@ -70,6 +70,53 @@ const App = () => {
     }
   };
 
+  const openTrailer = async (movie) => {
+    const movieId = movie?.id || movie?.movie_id;
+    const movieTitle = movie?.title || movie?.name || "";
+
+    if (!movieId) {
+      alert("No trailer available for this title.");
+      return;
+    }
+
+    try {
+      const videosEndpoint = `${API_BASE_URL}/movie/${movieId}/videos`;
+      const videosResponse = await fetch(videosEndpoint, API_OPTIONS);
+
+      if (!videosResponse.ok) {
+        throw new Error("Failed to fetch videos");
+      }
+
+      const { results = [] } = await videosResponse.json();
+
+      const preferred = results.find(
+        (v) => v.site === "YouTube" && v.type === "Trailer"
+      );
+      const fallback = results.find((v) => v.site === "YouTube");
+      const chosen = preferred || fallback;
+
+      if (chosen?.key) {
+        const url = `https://www.youtube.com/watch?v=${chosen.key}`;
+        window.open(url, "_blank", "noopener,noreferrer");
+        return;
+      }
+
+      // As a last resort, try a YouTube search by title
+      if (movieTitle) {
+        const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(
+          movieTitle + " trailer"
+        )}`;
+        window.open(searchUrl, "_blank", "noopener,noreferrer");
+        return;
+      }
+
+      alert("No trailer available for this title.");
+    } catch (err) {
+      console.error(err);
+      alert("No trailer available for this title.");
+    }
+  };
+
   useEffect(() => {
     fetchMovies(debouncedSearchTerm);
   }, [debouncedSearchTerm]);
@@ -97,9 +144,14 @@ const App = () => {
             <h2>Trending Movies</h2>
             <ul>
               {trendingMovies.map((movie, index) => (
-                <li key={movie.id}>
+                <li key={movie.id || movie.movie_id}>
                   <p>{index + 1}</p>
-                  <img src={movie.poster_url} alt={movie.title} />
+                  <img
+                    src={movie.poster_url}
+                    alt={movie.title || "Trending movie"}
+                    onClick={() => openTrailer(movie)}
+                    style={{ cursor: "pointer" }}
+                  />
                 </li>
               ))}
             </ul>
@@ -115,7 +167,7 @@ const App = () => {
           ) : (
             <ul>
               {movieList.map((movie) => (
-                <MovieCard key={movie.id} movie={movie} />
+                <MovieCard key={movie.id} movie={movie} onOpenTrailer={openTrailer} />
               ))}
             </ul>
           )}
